@@ -6,35 +6,20 @@ using Platformer.Enemies;
 
 namespace Platformer.Bootstrap
 {
-    /// <summary>
-    /// Procedurally builds a greybox playground from primitives that exercises
-    /// every move in the kit plus the surrounding systems (checkpoints,
-    /// collectibles, hazards, a kill zone and a patrolling enemy).
-    ///
-    /// Building from code keeps the prototype version-control friendly (no binary
-    /// scene/prefab assets) and trivially editable.
-    /// </summary>
     public class GreyboxPlayground : MonoBehaviour
     {
-        private static readonly Color GroundColor = new Color(0.45f, 0.5f, 0.55f);
-        private static readonly Color AccentColor = new Color(0.30f, 0.55f, 0.75f);
-        private static readonly Color WallColor = new Color(0.6f, 0.45f, 0.4f);
-        private static readonly Color HazardColor = new Color(0.85f, 0.3f, 0.3f);
-        private static readonly Color PropColor = new Color(0.8f, 0.7f, 0.3f);
-        private static readonly Color CollectibleColor = new Color(1f, 0.85f, 0.25f);
-        private static readonly Color CheckpointColor = new Color(0.5f, 0.5f, 0.55f);
-
         private Material _ground, _accent, _wall, _hazard, _prop, _collectible, _checkpoint;
 
         public void Build()
         {
-            _ground = MaterialFactory.Create(GroundColor);
-            _accent = MaterialFactory.Create(AccentColor);
-            _wall = MaterialFactory.Create(WallColor);
-            _hazard = MaterialFactory.Create(HazardColor);
-            _prop = MaterialFactory.Create(PropColor);
-            _collectible = MaterialFactory.Create(CollectibleColor);
-            _checkpoint = MaterialFactory.Create(CheckpointColor);
+            _ground = MaterialFactory.Create(new Color(0.45f, 0.5f, 0.55f), 0.3f);
+            _accent = MaterialFactory.Create(new Color(0.30f, 0.55f, 0.75f), 0.6f);
+            _wall = MaterialFactory.Create(new Color(0.6f, 0.45f, 0.4f), 0.25f);
+            _hazard = MaterialFactory.Create(new Color(0.85f, 0.3f, 0.3f), 0.5f);
+            _prop = MaterialFactory.Create(new Color(0.8f, 0.7f, 0.3f), 0.35f);
+            _collectible = MaterialFactory.CreateEmissive(
+                new Color(1f, 0.85f, 0.25f), new Color(1f, 0.9f, 0.4f), 1.5f, 0.8f);
+            _checkpoint = MaterialFactory.Create(new Color(0.5f, 0.5f, 0.55f), 0.4f);
 
             // --- Base arena ---------------------------------------------------
             Box("Ground", new Vector3(0, -0.5f, 0), new Vector3(60, 1, 60), _ground);
@@ -53,7 +38,7 @@ namespace Platformer.Bootstrap
             // --- Long-jump gap ------------------------------------------------
             Box("LongJump_Near", new Vector3(-4, 0.5f, -18), new Vector3(6, 1, 6), _ground);
             Box("LongJump_Far", new Vector3(-4, 0.5f, -30), new Vector3(6, 1, 6), _ground);
-            Collectible(new Vector3(-4, 2f, -24)); // reward for clearing the gap
+            Collectible(new Vector3(-4, 2f, -24));
             Checkpoint(new Vector3(-4, 1f, -30), "cp_longjump");
 
             // --- Backflip overhang --------------------------------------------
@@ -91,11 +76,20 @@ namespace Platformer.Bootstrap
             Box("Bound_E", new Vector3(30, 2, 0), new Vector3(1, 4, 60), _wall);
             Box("Bound_W", new Vector3(-30, 2, 0), new Vector3(1, 4, 60), _wall);
 
+            // --- Decorative pillars -------------------------------------------
+            var pillarMat = MaterialFactory.Create(new Color(0.55f, 0.5f, 0.48f), 0.35f);
+            Pillar(new Vector3(14, 0, 0), 4f, pillarMat);
+            Pillar(new Vector3(-12, 0, -12), 3f, pillarMat);
+            Pillar(new Vector3(20, 0, 18), 5f, pillarMat);
+
+            // --- Point lights for atmosphere ----------------------------------
+            AddPointLight(new Vector3(1, 6f, 24), new Color(0.4f, 0.6f, 1f), 8f, 1.5f);
+            AddPointLight(new Vector3(-4, 2.5f, -30), new Color(0.3f, 1f, 0.5f), 6f, 1f);
+            AddPointLight(new Vector3(10, 1f, 4), new Color(1f, 0.3f, 0.2f), 5f, 0.8f);
+
             // --- Kill zone (catch falls) --------------------------------------
             CreateKillZone(new Vector3(0, -12, 0), new Vector3(400, 2, 400));
         }
-
-        // --- Primitive helpers ----------------------------------------------
 
         private GameObject Box(string name, Vector3 position, Vector3 size, Material mat)
         {
@@ -105,6 +99,7 @@ namespace Platformer.Bootstrap
             go.transform.position = position;
             go.transform.localScale = size;
             go.GetComponent<Renderer>().sharedMaterial = mat;
+            go.isStatic = true;
             return go;
         }
 
@@ -112,6 +107,30 @@ namespace Platformer.Bootstrap
         {
             var go = Box(name, position, size, mat);
             go.transform.rotation = Quaternion.Euler(-angle, 0f, 0f);
+        }
+
+        private void Pillar(Vector3 basePos, float height, Material mat)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "Pillar";
+            go.transform.SetParent(transform, false);
+            go.transform.position = basePos + Vector3.up * height * 0.5f;
+            go.transform.localScale = new Vector3(0.8f, height * 0.5f, 0.8f);
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            go.isStatic = true;
+        }
+
+        private void AddPointLight(Vector3 position, Color color, float range, float intensity)
+        {
+            var go = new GameObject("PointLight");
+            go.transform.SetParent(transform, false);
+            go.transform.position = position;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.range = range;
+            light.intensity = intensity;
+            light.shadows = LightShadows.None;
         }
 
         private void Collectible(Vector3 position)
@@ -138,12 +157,13 @@ namespace Platformer.Bootstrap
             col.isTrigger = true;
             var cp = go.AddComponent<Platformer.Gameplay.Checkpoint>();
             cp.id = id;
-            cp.spawnOffset = Vector3.down * 1f; // respawn at the base, not inside the post
+            cp.spawnOffset = Vector3.down * 1f;
         }
 
         private void Hazard(Vector3 position, Vector3 size)
         {
             var go = Box("Hazard", position, size, _hazard);
+            go.isStatic = false;
             var col = go.GetComponent<Collider>();
             col.isTrigger = true;
             go.AddComponent<Platformer.Combat.Hazard>();
@@ -177,8 +197,10 @@ namespace Platformer.Bootstrap
             health.maxHealth = 1;
             health.invulnerabilityTime = 0f;
 
-            go.AddComponent<StompTarget>(); // routes to Health (instant kill) on stomp
+            go.AddComponent<StompTarget>();
             go.AddComponent<Enemy>();
+
+            var enemyMat = MaterialFactory.Create(new Color(0.75f, 0.2f, 0.2f), 0.45f);
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Cube);
             body.name = "Body";
@@ -186,7 +208,26 @@ namespace Platformer.Bootstrap
             body.transform.SetParent(go.transform, false);
             body.transform.localPosition = new Vector3(0f, 0.6f, 0f);
             body.transform.localScale = new Vector3(1f, 1.2f, 1f);
-            body.GetComponent<Renderer>().sharedMaterial = _hazard;
+            body.GetComponent<Renderer>().sharedMaterial = enemyMat;
+
+            // Enemy eyes
+            var eyeL = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            eyeL.name = "Eye";
+            DestroyImmediate(eyeL.GetComponent<Collider>());
+            eyeL.transform.SetParent(go.transform, false);
+            eyeL.transform.localPosition = new Vector3(-0.2f, 1.0f, 0.45f);
+            eyeL.transform.localScale = Vector3.one * 0.15f;
+            eyeL.GetComponent<Renderer>().sharedMaterial =
+                MaterialFactory.CreateEmissive(Color.white, new Color(1f, 0.4f, 0.3f), 2f, 0.9f);
+
+            var eyeR = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            eyeR.name = "Eye";
+            DestroyImmediate(eyeR.GetComponent<Collider>());
+            eyeR.transform.SetParent(go.transform, false);
+            eyeR.transform.localPosition = new Vector3(0.2f, 1.0f, 0.45f);
+            eyeR.transform.localScale = Vector3.one * 0.15f;
+            eyeR.GetComponent<Renderer>().sharedMaterial =
+                MaterialFactory.CreateEmissive(Color.white, new Color(1f, 0.4f, 0.3f), 2f, 0.9f);
         }
 
         private void CreateCrate(Vector3 position)

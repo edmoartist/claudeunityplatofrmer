@@ -19,7 +19,7 @@ namespace Platformer.EditorTools
             go.AddComponent<GameBootstrap>();
             Selection.activeGameObject = go;
             EditorSceneManager.MarkSceneDirty(scene);
-            Debug.Log("[Platformer] Test scene ready. Press Play to drop into the greybox playground.");
+            Debug.Log("[Platformer] Test scene ready. If you haven't yet, run Tools > Platformer > Setup URP Pipeline. Then press Play.");
         }
 
         [MenuItem("Tools/Platformer/Add Bootstrap To Active Scene", priority = 1)]

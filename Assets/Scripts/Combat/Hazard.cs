@@ -1,5 +1,6 @@
 using UnityEngine;
 using Platformer.Player;
+using Platformer.Rendering;
 
 namespace Platformer.Combat
 {
@@ -38,6 +39,7 @@ namespace Platformer.Combat
             if (health.TakeDamage(damage))
             {
                 _nextHitTime = Time.time + retickInterval;
+                VFXFactory.CreateBurst(other.transform.position, new Color(1f, 0.4f, 0.3f), 8, 0.4f);
 
                 var player = other.GetComponentInParent<PlayerController>();
                 if (player != null)
