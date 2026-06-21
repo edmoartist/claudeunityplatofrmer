@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using Platformer.Combat;
 
 namespace Platformer.World
 {
@@ -13,7 +14,12 @@ namespace Platformer.World
     {
         [Tooltip("Can this target currently be stomped?")]
         public bool CanBeStomped = true;
-        [Tooltip("Destroy the object after being stomped (otherwise it is disabled).")]
+        [Tooltip("If a Health component is present, route the stomp through it (lethal hit) " +
+                 "and let that object handle its own death visuals.")]
+        public bool routeToHealth = true;
+        [Tooltip("Damage dealt to Health when routing (0 = instant kill).")]
+        public int stompDamage = 0;
+        [Tooltip("Destroy the object after being stomped (otherwise it is disabled). Ignored when routing to Health.")]
         public bool destroyOnStomp = false;
         [Tooltip("Seconds to play the squash before disabling/destroying.")]
         public float squashTime = 0.15f;
@@ -21,6 +27,12 @@ namespace Platformer.World
         public UnityEvent<GameObject> Stomped;
 
         private bool _consumed;
+        private Health _health;
+
+        private void Awake()
+        {
+            _health = GetComponentInParent<Health>();
+        }
 
         public void OnStomped(GameObject source)
         {
@@ -28,6 +40,14 @@ namespace Platformer.World
             _consumed = true;
             CanBeStomped = false;
             Stomped?.Invoke(source);
+
+            // Prefer the shared health pipeline (enemies handle their own death).
+            if (routeToHealth && _health != null)
+            {
+                if (stompDamage > 0) _health.TakeDamage(stompDamage);
+                else _health.Kill();
+                return;
+            }
 
             if (squashTime > 0f) StartCoroutine(SquashAndRemove());
             else Remove();

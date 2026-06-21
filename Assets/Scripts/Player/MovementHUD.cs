@@ -9,7 +9,7 @@ namespace Platformer.Player
     public class MovementHUD : MonoBehaviour
     {
         public PlayerController player;
-        private bool _show = true;
+        private bool _show = false;
         private GUIStyle _style;
 
         private void Update()

@@ -40,7 +40,6 @@ namespace Platformer.Player
             if (_held != null)
             {
                 // Keep the hold point in front of the current facing.
-                _holdPoint.localPosition = new Vector3(0f, 1.1f, 0.8f);
                 _holdPoint.position = transform.position + _p.Facing * 0.8f + Vector3.up * 1.1f;
             }
         }
