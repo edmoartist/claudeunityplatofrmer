@@ -130,3 +130,68 @@ review.
 
 Because behaviour is isolated per state and motion is centralised, new moves
 compose with existing ones without destabilising them.
+
+## Game systems
+
+The movement kit sits inside a thin, event-driven scaffold. The rule: systems
+talk *up* to `GameManager` by calling it, and `GameManager` talks *down* by
+raising events — UI/HUD/world objects subscribe rather than being called back,
+so nothing is tightly coupled.
+
+```
+        gameplay objects ───call──▶ GameManager ──events──▶ UIManager / HUD
+        (Checkpoint, Collectible,        │
+         Hazard, KillZone, Enemy)        ├── owns SaveData (via SaveSystem)
+                                         ├── owns run state (lives, checkpoint)
+                                         └── drives player lifecycle + cursor
+```
+
+- **`GameManager`** (`Core`) — the single orchestrator. Holds `GameState`,
+  loaded `SaveData`, lives/checkpoint/collectible progress, and the player and
+  camera references. Public methods (`NewGame`, `Continue`, `Pause`, `Resume`,
+  `ReturnToMenu`, `RetryFromGameOver`, `CollectItem`, `ActivateCheckpoint`,
+  `UpdateSettings`) are the entire game API; events (`StateChanged`,
+  `LivesChanged`, `CollectiblesChanged`, `SessionReset`) are how the rest of the
+  game stays in sync.
+- **Saving** (`Core`) — `SaveSystem` reads/writes `SaveData` as JSON and fails
+  safe (missing/corrupt → fresh data, with a migration hook). Swapping in
+  cloud/console storage only touches `SaveSystem`.
+- **Combat** (`Combat`) — `Health` is a reusable HP container with events and
+  i-frames; `Hazard` and `KillZone` are trigger volumes that damage/kill it. The
+  player's `Health.Died` drives `GameManager`'s lives/respawn loop.
+- **Gameplay** (`Gameplay`) — `Checkpoint` and `Collectible` are trigger volumes
+  that persist by id. Collectibles self-disable when already collected and
+  restore on `SessionReset` (New Game).
+- **Enemies** (`Enemies`) — `Enemy` runs a compact perception FSM
+  (Patrol → Chase → Attack), moves via a `CharacterController`, deals contact
+  damage, and dies through `Health` when stomped (it carries a `StompTarget`
+  that routes the hit into `Health`).
+- **UI** (`UI`) — `UIFactory` assembles uGUI from code; `UIManager` builds the
+  HUD/menus and reacts to `GameManager` events. Menu navigation works on mouse,
+  keyboard and gamepad through the EventSystem.
+
+### Input
+
+`PlayerInputHandler` reads named Input-Manager bindings (defined for keyboard
+and a generic gamepad in `ProjectSettings/InputManager.asset`) so the same code
+drives either device. A radial dead zone removes stick drift. The player is on
+the **Player** layer, removed from `MovementConfig.groundMask` at boot so sensing
+casts never hit the player's own collider.
+
+### Control gating
+
+`GameManager` enables/disables `PlayerController` and `PlayerInputHandler.Enabled`
+per state, and uses `Time.timeScale` for pause. Camera look is gated via
+`OrbitCamera.LookEnabled`. Because movement runs on a clamped `Time.deltaTime`,
+`timeScale = 0` freezes the player cleanly with no special-casing.
+
+### Adding gameplay content
+
+- **A pickup:** add a trigger collider + `Collectible` (unique id).
+- **A checkpoint:** add a trigger collider + `Checkpoint` (unique id).
+- **A hazard:** add a trigger collider + `Hazard` (damage/knockback) — or
+  `KillZone` for instant death.
+- **An enemy:** add `CharacterController` + `Health` + `Enemy` (+ `StompTarget`
+  is auto-added) and tune perception/combat in the Inspector.
+- **A ground-pound reactable:** implement `IGroundPoundReactable` (see
+  `PoundButton`).

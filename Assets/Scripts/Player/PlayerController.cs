@@ -319,5 +319,40 @@ namespace Platformer.Player
             VerticalVelocity = jumpHeld ? Config.stompBounceHeldSpeed : Config.stompBounceSpeed;
             StateMachine.ChangeState(Jump);
         }
+
+        // ===================================================================
+        //  External control (combat / respawn)
+        // ===================================================================
+
+        /// <summary>Knock the player back and into the air (hazard hits, enemy contact).</summary>
+        public void ApplyKnockback(Vector3 horizontalDir, float force, float up)
+        {
+            horizontalDir.y = 0f;
+            if (horizontalDir.sqrMagnitude > 0.0001f)
+            {
+                horizontalDir.Normalize();
+                PlanarVelocity = horizontalDir * force;
+                SnapFacing(-horizontalDir);
+            }
+            VerticalVelocity = up;
+            ResetJumpChain();
+            StateMachine.ChangeState(Fall);
+        }
+
+        /// <summary>Hard-teleport (respawn) — safely repositions the CharacterController.</summary>
+        public void Teleport(Vector3 position, Vector3 facing)
+        {
+            PlanarVelocity = Vector3.zero;
+            VerticalVelocity = 0f;
+            SnapFacing(facing.sqrMagnitude > 0.0001f ? facing : Vector3.forward);
+
+            CharacterController cc = Motor.Controller;
+            bool wasEnabled = cc.enabled;
+            cc.enabled = false;          // CharacterController overrides transform writes while enabled
+            transform.position = position;
+            cc.enabled = wasEnabled;
+
+            StateMachine.ChangeState(Idle);
+        }
     }
 }

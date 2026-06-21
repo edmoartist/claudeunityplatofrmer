@@ -2,14 +2,20 @@ using UnityEngine;
 using Platformer.Player;
 using Platformer.CameraRig;
 using Platformer.World;
+using Platformer.Core;
+using Platformer.Combat;
+using Platformer.Audio;
+using Platformer.UI;
 
 namespace Platformer.Bootstrap
 {
     /// <summary>
     /// One-click entry point. Drop a single GameObject with this component into an
-    /// empty scene (or use Tools > Platformer > Build Test Scene) and press Play:
-    /// it assembles the greybox playground, the player (with motor, input, carry
-    /// and full state machine), an orbit camera, a light and the debug HUD.
+    /// empty scene (or use Tools ▸ Platformer ▸ Build Test Scene) and press Play.
+    /// It assembles the full vertical slice: managers (game/audio/UI), the player
+    /// (motor + input + carry + health + state machine), an orbit camera, lighting,
+    /// and the greybox playground with checkpoints, collectibles, hazards and an
+    /// enemy.
     ///
     /// Everything is built from primitives and code so the prototype is fully
     /// playtestable with no manual scene authoring and stays diff-friendly.
@@ -17,19 +23,16 @@ namespace Platformer.Bootstrap
     public class GameBootstrap : MonoBehaviour
     {
         [Header("Optional overrides")]
-        [Tooltip("Tuning data. If empty, a default config is created at runtime.")]
         public MovementConfig config;
         public Vector3 spawnPoint = new Vector3(0f, 1.5f, 0f);
         public bool buildPlayground = true;
-        public bool spawnCamera = true;
-        public bool showHud = true;
+        public bool showDebugHud = false;
 
         private void Awake()
         {
             if (config == null)
                 config = ScriptableObject.CreateInstance<MovementConfig>();
 
-            // Make sure our sensing casts never hit the player's own collider.
             int playerLayer = LayerMask.NameToLayer("Player");
             if (playerLayer >= 0)
                 config.groundMask &= ~(1 << playerLayer);
@@ -37,31 +40,32 @@ namespace Platformer.Bootstrap
                 Debug.LogWarning("[GameBootstrap] No 'Player' layer found; ground sensing may self-collide. " +
                                  "Add a 'Player' layer in Project Settings > Tags and Layers.");
 
+            // --- Managers ---------------------------------------------------
+            new GameObject("AudioManager").AddComponent<AudioManager>();
+            var gm = new GameObject("GameManager").AddComponent<GameManager>();
+
+            // --- World ------------------------------------------------------
             if (buildPlayground)
-            {
-                var pgGo = new GameObject("Playground");
-                pgGo.AddComponent<GreyboxPlayground>().Build();
-            }
+                new GameObject("Playground").AddComponent<GreyboxPlayground>().Build();
 
-            PlayerController player = BuildPlayer();
-
-            if (spawnCamera)
-                BuildCamera(player.transform);
-
+            PlayerController player = BuildPlayer(playerLayer);
+            OrbitCamera cam = BuildCamera(player.transform);
             BuildLight();
 
-            if (showHud)
+            // --- Wire up + UI ----------------------------------------------
+            gm.Configure(player, cam, spawnPoint);
+            new GameObject("UIManager").AddComponent<UIManager>();
+
+            if (showDebugHud)
                 gameObject.AddComponent<MovementHUD>().player = player;
         }
 
-        private PlayerController BuildPlayer()
+        private PlayerController BuildPlayer(int playerLayer)
         {
             // Build inactive so component fields can be set before Awake runs.
             var root = new GameObject("Player");
             root.SetActive(false);
             root.transform.position = spawnPoint;
-
-            int playerLayer = LayerMask.NameToLayer("Player");
             if (playerLayer >= 0) root.layer = playerLayer;
 
             var cc = root.AddComponent<CharacterController>();
@@ -77,13 +81,17 @@ namespace Platformer.Bootstrap
             root.AddComponent<PlayerInputHandler>();
             root.AddComponent<PlayerCarry>();
 
-            // Visual rig: a body capsule + a nose cube to read facing/flips.
+            var health = root.AddComponent<Health>();
+            health.maxHealth = 3;
+            health.invulnerabilityTime = 1f;
+
+            // Visual rig: body capsule + nose cube to read facing / flips.
             var visual = new GameObject("Visual").transform;
             visual.SetParent(root.transform, false);
 
             var body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
             body.name = "Body";
-            DestroyImmediate(body.GetComponent<Collider>()); // CharacterController is the only collider
+            DestroyImmediate(body.GetComponent<Collider>());
             body.transform.SetParent(visual, false);
             body.transform.localPosition = new Vector3(0f, 1f, 0f);
             body.GetComponent<Renderer>().sharedMaterial = MaterialFactory.Create(new Color(0.95f, 0.85f, 0.2f));
@@ -100,11 +108,11 @@ namespace Platformer.Bootstrap
             player.Config = config;
             player.Visual = visual;
 
-            root.SetActive(true); // triggers Awake with fields populated
+            root.SetActive(true);
             return player;
         }
 
-        private void BuildCamera(Transform target)
+        private OrbitCamera BuildCamera(Transform target)
         {
             Camera cam = Camera.main;
             if (cam == null)
@@ -117,9 +125,9 @@ namespace Platformer.Bootstrap
             if (orbit == null) orbit = cam.gameObject.AddComponent<OrbitCamera>();
             orbit.target = target;
 
-            // Make sure the player picks up this camera for camera-relative input.
             var pc = target.GetComponent<PlayerController>();
             if (pc != null) pc.CameraTransform = cam.transform;
+            return orbit;
         }
 
         private void BuildLight()

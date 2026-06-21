@@ -1,10 +1,11 @@
 # Claude Unity Platformer
 
 A 3D character-action platformer prototype built around an expressive,
-Mario-style movement kit. The focus is a **clean, modular, playtestable**
-codebase: every move is an isolated state in a finite state machine, all feel
-lives in one tunable config, and the whole thing boots from a single component
-with zero manual scene authoring.
+Mario-style movement kit, wrapped in a clean, modular **game scaffold**:
+game-state flow, menus, saving, health/checkpoints, collectibles and enemy AI.
+Every move is an isolated state in a finite state machine, all feel lives in one
+tunable config, and the whole thing boots from a single component with zero
+manual scene authoring.
 
 > **Engine:** Unity **2022.3 LTS** (Built-in Render Pipeline).
 
@@ -15,23 +16,26 @@ with zero manual scene authoring.
 1. Open the project in Unity 2022.3 LTS.
 2. **Tools ▸ Platformer ▸ Build Test Scene** (or drop a `GameBootstrap`
    component onto an empty GameObject in any scene).
-3. Press **Play**. A greybox playground and the player are generated at runtime.
+3. Press **Play** → Main Menu → **New Game**.
 
-No prefabs or `.unity` scene files need to be authored by hand — the world and
-the player are assembled from primitives in code, which keeps the prototype
-fully version-control friendly.
+The greybox playground, player, camera, UI and managers are all generated at
+runtime, so there are no prefabs or `.unity` scene files to author by hand and
+nothing binary to review.
 
-## Controls
+## Controls (keyboard + generic gamepad)
 
-| Action | Input |
-| --- | --- |
-| Move (analog) | **WASD** / Arrows |
-| Look | **Right Mouse** drag |
-| Jump (variable height, rhythm chain) | **Space** |
-| Crouch (ground) / **Ground Pound** (air) | **Left Ctrl** |
-| Slide (ground) / **Dive** (air) | **Left Shift** |
-| Grab / Throw | **E** |
-| Toggle debug HUD | **F1** |
+| Action | Keyboard / Mouse | Gamepad |
+| --- | --- | --- |
+| Move (analog) | WASD / Arrows | Left stick |
+| Look | Mouse | Right stick |
+| Jump (variable height, rhythm chain) | Space | A (button 0) |
+| Crouch / **Ground Pound** (air) | Left Ctrl | B (button 1) |
+| Slide (ground) / **Dive** (air) | Left Shift | X (button 2) |
+| Grab / Throw | E | Y (button 3) |
+| Pause | Esc | Start (button 7) |
+| Debug HUD | F1 | — |
+
+Menus are fully navigable with mouse, keyboard or gamepad.
 
 ### Contextual moves
 
@@ -44,40 +48,56 @@ fully version-control friendly.
 - **Stomp bounce** — land on an enemy; hold jump on contact for a higher bounce.
 - **Rollout** — land fast from a dive / long jump to roll and keep momentum.
 
+## Systems
+
+- **Game flow** — `GameManager` drives `GameState` (Boot → MainMenu → Playing →
+  Paused → GameOver), gates player control, manages the cursor and pause.
+- **Saving** — `SaveSystem` persists `SaveData` (collectibles, last checkpoint,
+  unlocks, options) as JSON under `Application.persistentDataPath`. Continue
+  resumes from the last checkpoint; New Game resets run progress.
+- **Health & damage** — reusable `Health` component; `Hazard` volumes and a
+  `KillZone` apply damage/knockback; lives + checkpoint respawn.
+- **Checkpoints & collectibles** — trigger volumes that persist by id.
+- **Enemy AI** — `Enemy` with a Patrol → Chase → Attack perception FSM; defeat by
+  stomping/ground-pounding from above, takes contact damage from the side.
+- **UI** — runtime uGUI HUD (lives, score, health bar), main menu, pause,
+  game over and a settings panel (volume, look sensitivity, invert Y) — all
+  built from code and driven by `GameManager` events.
+- **Audio** — `AudioManager` two-bus (music/SFX) service with saved volumes.
+
 ## The greybox playground
 
-The generated arena proves every chain in the prototype order:
-
-- Open flat lane — run, accelerate, brake, skid-turn.
-- Stepped platforms — rhythm jump chain (single → double → triple).
-- Raised platforms with a gap — long jump.
-- Overhang pocket — backflip.
-- Two facing walls — wall kicks (and the side-flip approach).
-- Wall + top shelf — ledge grab and climb.
-- Gentle & steep ramps — slide and slope behaviour.
-- Floor button — ground pound.
-- Patrolling cube — stomp bounce / dive bonk.
-- Crate — grab & throw.
+Proves every chain in the prototype order plus the systems: run/skid lane,
+jump-chain stairs, long-jump gap, backflip overhang, wall-kick corridor, ledge
+grab, ramps (slide/slope), ground-pound button, a patrolling enemy, a throwable
+crate, collectibles, hazards, checkpoints and a kill zone.
 
 ## Project layout
 
 ```
 Assets/Scripts/
-  Player/                 Controller, motor, input, carry, visual, config, HUD
-    StateMachine/         FSM core (PlayerState, PlayerStateMachine)
-    States/               One file per move (Idle, Run, Skid, Jump, Dive, …)
-  CameraRig/              OrbitCamera (third-person follow)
-  World/                  Grabbable, StompTarget, SimpleEnemy, PoundButton, …
-  Bootstrap/              GameBootstrap + GreyboxPlayground (runtime assembly)
-  Editor/                 Tools ▸ Platformer menu items
+  Player/        Controller, motor, input, carry, visual, config, debug HUD
+    StateMachine/  FSM core
+    States/        One file per move
+  CameraRig/     OrbitCamera (mouse + gamepad)
+  Combat/        Health, Hazard, KillZone
+  Gameplay/      Checkpoint, Collectible
+  Enemies/       Enemy (AI)
+  Core/          GameManager, GameState, SaveData, SaveSystem
+  Managers/      AudioManager
+  UI/            UIFactory, UIManager
+  World/         Grabbable, StompTarget, PoundButton, MaterialFactory
+  Bootstrap/     GameBootstrap + GreyboxPlayground (runtime assembly)
+  Editor/        Tools ▸ Platformer menu items
 ```
 
 See **[ARCHITECTURE.md](ARCHITECTURE.md)** for how the pieces fit together and
-how to add a new move.
+how to extend them.
 
 ## Tuning
 
-All feel values live on the `MovementConfig` ScriptableObject
+Movement feel lives on the `MovementConfig` ScriptableObject
 (**Assets ▸ Create ▸ Platformer ▸ Movement Config**, or
 **Tools ▸ Platformer ▸ Create Movement Config Asset**). Assign it to the
-`GameBootstrap` to tune without touching code.
+`GameBootstrap` to tune without touching code. Gameplay/run values live on
+`GameManager`, and per-object values on the gameplay components.
