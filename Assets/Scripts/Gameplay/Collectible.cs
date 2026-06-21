@@ -1,14 +1,10 @@
 using UnityEngine;
 using Platformer.Core;
 using Platformer.Player;
+using Platformer.Rendering;
 
 namespace Platformer.Gameplay
 {
-    /// <summary>
-    /// A pickup (coin / star). Persists by id so it stays collected across saves,
-    /// and re-appears on New Game via the <see cref="GameManager.SessionReset"/>
-    /// event. Spins for readability.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class Collectible : MonoBehaviour
     {
@@ -69,6 +65,7 @@ namespace Platformer.Gameplay
             var gm = GameManager.Instance;
             if (gm != null && gm.CollectItem(id, value))
             {
+                VFXFactory.CreateCollectEffect(transform.position, new Color(1f, 0.9f, 0.3f));
                 gameObject.SetActive(false);
             }
         }

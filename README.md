@@ -7,16 +7,18 @@ Every move is an isolated state in a finite state machine, all feel lives in one
 tunable config, and the whole thing boots from a single component with zero
 manual scene authoring.
 
-> **Engine:** Unity **2022.3 LTS** (Built-in Render Pipeline).
+> **Engine:** Unity **2022.3 LTS** — **Universal Render Pipeline** (URP 14).
 
 ---
 
 ## Quick start
 
 1. Open the project in Unity 2022.3 LTS.
-2. **Tools ▸ Platformer ▸ Build Test Scene** (or drop a `GameBootstrap`
+2. **Tools ▸ Platformer ▸ Setup URP Pipeline** — creates the pipeline and
+   post-processing assets. Only needed once.
+3. **Tools ▸ Platformer ▸ Build Test Scene** (or drop a `GameBootstrap`
    component onto an empty GameObject in any scene).
-3. Press **Play** → Main Menu → **New Game**.
+4. Press **Play** → Main Menu → **New Game**.
 
 The greybox playground, player, camera, UI and managers are all generated at
 runtime, so there are no prefabs or `.unity` scene files to author by hand and
@@ -60,10 +62,13 @@ Menus are fully navigable with mouse, keyboard or gamepad.
 - **Checkpoints & collectibles** — trigger volumes that persist by id.
 - **Enemy AI** — `Enemy` with a Patrol → Chase → Attack perception FSM; defeat by
   stomping/ground-pounding from above, takes contact damage from the side.
-- **UI** — runtime uGUI HUD (lives, score, health bar), main menu, pause,
-  game over and a settings panel (volume, look sensitivity, invert Y) — all
-  built from code and driven by `GameManager` events.
+- **UI** — runtime TextMeshPro HUD (lives, score, animated health bar), main
+  menu, pause, game over and a settings panel — all built from code and driven
+  by `GameManager` events.
 - **Audio** — `AudioManager` two-bus (music/SFX) service with saved volumes.
+- **Rendering** — URP with post-processing (bloom, ACES tonemapping, color
+  grading, vignette), SMAA, three-point lighting, procedural skybox, distance
+  fog, and particle VFX (collect bursts, stomp impacts, enemy death, dust puffs).
 
 ## The greybox playground
 
@@ -85,10 +90,11 @@ Assets/Scripts/
   Enemies/       Enemy (AI)
   Core/          GameManager, GameState, SaveData, SaveSystem
   Managers/      AudioManager
-  UI/            UIFactory, UIManager
+  Rendering/     PostProcessSetup, VFXFactory
+  UI/            UIFactory (TMP), UIManager
   World/         Grabbable, StompTarget, PoundButton, MaterialFactory
   Bootstrap/     GameBootstrap + GreyboxPlayground (runtime assembly)
-  Editor/        Tools ▸ Platformer menu items
+  Editor/        Tools ▸ Platformer menu items + URP setup
 ```
 
 See **[ARCHITECTURE.md](ARCHITECTURE.md)** for how the pieces fit together and

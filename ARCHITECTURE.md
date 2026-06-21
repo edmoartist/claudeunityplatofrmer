@@ -109,14 +109,31 @@ still moving, picking `jumpSpeed` / `doubleJumpSpeed` / `tripleJumpSpeed`.
 ## Bootstrapping
 
 `GameBootstrap` assembles the player (CharacterController + motor + input +
-carry + controller + visual rig), an `OrbitCamera`, a light and the HUD, then
-`GreyboxPlayground` builds the test arena from primitives. Building from code
-means the prototype runs from one component and produces no binary assets to
-review.
+carry + controller + visual rig), an `OrbitCamera`, three-point lighting with
+a procedural skybox and distance fog, a global URP post-processing volume,
+and the HUD. `GreyboxPlayground` builds the test arena from primitives with
+proper URP materials (smoothness, metallic, emission) and atmospheric point
+lights. Building from code means the prototype runs from one component and
+produces no binary assets to review.
 
 > The player is placed on the **Player** layer, which is removed from
 > `MovementConfig.groundMask` at boot so sensing casts never hit the player's
 > own collider.
+
+## Rendering
+
+The project uses **Universal Render Pipeline** (URP 14, Unity 2022.3 LTS).
+
+- **Setup** — `Tools > Platformer > Setup URP Pipeline` creates the pipeline
+  asset and a post-processing `VolumeProfile` under `Assets/Settings/`. At
+  runtime, `PostProcessSetup` configures the camera (SMAA, HDR, post-process
+  on) and creates a global volume with bloom, ACES tonemapping, colour
+  adjustments and vignette.
+- **Materials** — `MaterialFactory` creates URP/Lit materials with tuneable
+  smoothness, metallic and emission, plus unlit and transparent variants.
+- **VFX** — `VFXFactory` provides one-shot particle helpers (burst, collect,
+  dust puff, impact ring) used across gameplay events (collectibles, stomps,
+  enemy death, hazard hits, ground pound).
 
 ## Adding a new move (recipe)
 
@@ -166,9 +183,11 @@ so nothing is tightly coupled.
   (Patrol → Chase → Attack), moves via a `CharacterController`, deals contact
   damage, and dies through `Health` when stomped (it carries a `StompTarget`
   that routes the hit into `Health`).
-- **UI** (`UI`) — `UIFactory` assembles uGUI from code; `UIManager` builds the
-  HUD/menus and reacts to `GameManager` events. Menu navigation works on mouse,
-  keyboard and gamepad through the EventSystem.
+- **UI** (`UI`) — `UIFactory` assembles TextMeshPro-based uGUI from code;
+  `UIManager` builds the HUD (animated health bar with colour shift, lives,
+  collectibles) and menus (main, pause, game over, settings) driven by
+  `GameManager` events. Menu navigation works on mouse, keyboard and gamepad
+  through the EventSystem.
 
 ### Input
 

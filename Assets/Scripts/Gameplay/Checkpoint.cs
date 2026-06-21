@@ -1,14 +1,11 @@
 using UnityEngine;
 using Platformer.Core;
 using Platformer.Player;
+using Platformer.Rendering;
+using Platformer.World;
 
 namespace Platformer.Gameplay
 {
-    /// <summary>
-    /// Trigger volume that becomes the player's respawn point when first touched.
-    /// Registers its location with the <see cref="GameManager"/> so a saved run
-    /// can resolve "last checkpoint" back to a world position.
-    /// </summary>
     [RequireComponent(typeof(Collider))]
     public class Checkpoint : MonoBehaviour
     {
@@ -56,13 +53,24 @@ namespace Platformer.Gameplay
         private void MarkActive(bool silent)
         {
             _active = true;
-            ApplyColor(activeColor);
+
+            if (!silent)
+                VFXFactory.CreateBurst(transform.position + Vector3.up * 1f, activeColor, 16, 0.8f);
+
+            ApplyMaterial();
             GameManager.Instance?.ActivateCheckpoint(id, transform.position + spawnOffset, respawnFacing);
         }
 
         private void ApplyColor(Color c)
         {
             if (_renderer != null) _renderer.material.color = c;
+        }
+
+        private void ApplyMaterial()
+        {
+            if (_renderer != null)
+                _renderer.sharedMaterial = MaterialFactory.CreateEmissive(
+                    activeColor, activeColor, 1.2f, 0.6f);
         }
     }
 }

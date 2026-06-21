@@ -38,7 +38,7 @@ PlayerSettings:
     y: 0
     width: 1
     height: 1
-  bundleVersion: 0.1
+  bundleVersion: 0.4
   preloadedAssets: []
   metroInputSource: 0
   wsaTransparentSwapchain: 0

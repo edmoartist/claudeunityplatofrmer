@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Events;
+using Platformer.Rendering;
 
 namespace Platformer.World
 {
@@ -26,6 +27,8 @@ namespace Platformer.World
             if (_down) return;
             _down = true;
             transform.position = _up + Vector3.down * depressDepth;
+            VFXFactory.CreateImpactRing(transform.position, new Color(0.3f, 0.6f, 1f));
+            VFXFactory.CreateDustPuff(transform.position, 1.5f);
             Pressed?.Invoke();
         }
     }

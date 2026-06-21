@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Events;
 using Platformer.Combat;
+using Platformer.Rendering;
 
 namespace Platformer.World
 {
@@ -40,6 +41,8 @@ namespace Platformer.World
             _consumed = true;
             CanBeStomped = false;
             Stomped?.Invoke(source);
+
+            VFXFactory.CreateImpactRing(transform.position, new Color(1f, 0.9f, 0.5f));
 
             // Prefer the shared health pipeline (enemies handle their own death).
             if (routeToHealth && _health != null)

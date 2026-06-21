@@ -4,6 +4,7 @@ using Platformer.Core;
 using Platformer.Combat;
 using Platformer.Player;
 using Platformer.World;
+using Platformer.Rendering;
 
 namespace Platformer.Enemies
 {
@@ -176,7 +177,9 @@ namespace Platformer.Enemies
 
         private IEnumerator DeathSequence()
         {
-            // Squash, then remove.
+            VFXFactory.CreateBurst(transform.position + Vector3.up * 0.5f, new Color(0.85f, 0.3f, 0.3f), 16, 0.7f);
+            VFXFactory.CreateDustPuff(transform.position);
+
             Vector3 from = transform.localScale;
             Vector3 to = new Vector3(from.x * 1.3f, from.y * 0.1f, from.z * 1.3f);
             float t = 0f;
